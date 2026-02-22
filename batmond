@@ -49,6 +49,10 @@ class Batmon():
     @staticmethod
     def read_time() -> int:
         return int(time())
+    @staticmethod
+    def report_error(e: Exception):
+        stderr.write(str(e) + "\n")
+        stderr.flush()
 
 if __name__=="__main__":
     parser = ArgumentParser(prog="batmond", description="Monitores battery level and saves somewhere for analysis")
@@ -64,5 +68,5 @@ if __name__=="__main__":
             if not app.next():
                 sleep(args.delay)
     except Exception as e:
-        stderr.write(str(e))
+        Batmon.report_error(e)
         exit(1)
