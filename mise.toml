@@ -1,0 +1,8 @@
+[tools]
+python = "3.12.12"
+
+[tasks]
+ci = { depends = ["lint", "test"] }
+lint = "pylint src/batmon tests"
+test = "pytest"
+install = "pip install -r requirements.txt"

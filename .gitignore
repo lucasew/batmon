@@ -1,1 +1,4 @@
 batmon.log
+
+__pycache__/
+*.pyc
