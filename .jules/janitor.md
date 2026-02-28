@@ -1,0 +1,1 @@
+- 2025-02-28: Fix lints in batmond such as broad exception catching, lines too long, and unclosed file handles.
