@@ -1,11 +1,30 @@
 #! /usr/bin/env python
+"""
+batmond - Battery monitoring script
+
+Reads battery capacity and status from the Linux sysfs interface and writes
+timestamped state changes to a specified log file. Designed to run as a daemon
+or background service to track battery health and discharging rates over time.
+"""
 
 from time import time, sleep
 from argparse import ArgumentParser
 from sys import argv, stderr
 
 class Batmon():
+    """
+    State machine for battery monitoring.
+
+    Tracks the previous battery state (capacity and charging status) to ensure
+    logs are only generated when a meaningful state change occurs, preventing
+    log bloat during idle periods. Interacts directly with the `/sys/class/power_supply/`
+    filesystem.
+    """
     def __init__(self, destinationfd, is_print):
+        """
+        Initializes the state machine, triggering an immediate initial log entry
+        to capture the baseline state upon startup.
+        """
         self.args = args
         self.destination = destinationfd
         self.is_print = is_print
@@ -14,16 +33,28 @@ class Batmon():
         self.time = Batmon.read_time()
         self._handle_line()
     def _read_all(self):
+        """Fetches the current capacity, status, and epoch timestamp."""
         return Batmon.read_percentage(), Batmon.read_status(), Batmon.read_time()
     def _update_states(self) -> bool:
+        """
+        Polls the sysfs interface and checks for deviations from the stored state.
+        Returns True only if the capacity or charging status has changed, which
+        drives the logging behavior in `next()`.
+        """
         v = self._read_all()
         if v[:-1] != (self.percentage, self.status):
             self.percentage, self.status, self.time = v
             return True
         return False
     def _make_line(self) -> str:
+        """Formats the current state into a comma-separated string for logging."""
         return ",".join(map(str, [self.percentage, self.status, self.time])) + "\n"
     def _handle_line(self):
+        """
+        Writes the current state string to the open log file descriptor and
+        optionally to stderr. Performs an immediate flush to ensure log integrity
+        in case of abrupt service termination.
+        """
         line = self._make_line()
         if self.is_print:
             stderr.write(line)
@@ -31,23 +62,38 @@ class Batmon():
         self.destination.write(line)
         self.destination.flush()
     def next(self) -> bool:
+        """
+        The core polling iteration. Triggers a new log entry exclusively when a
+        state change is detected, conserving disk writes. Returns truthy if logged.
+        """
         if self._update_states():
             self._handle_line()
             return self.percentage, self.status, self.time
         return None
     @staticmethod
     def _get_power_supply_parameter(what: str):
+        """
+        Low-level abstraction for reading battery metrics directly from the kernel's
+        sysfs virtual file system. Hardcoded to 'BAT1', which is a common but potentially
+        system-specific identifier.
+        """
         #print("READ: %s" %what)
         with open('/sys/class/power_supply/BAT1/%s' %what) as f:
             return f.read()
     @staticmethod
     def read_percentage() -> int:
+        """Retrieves the current remaining battery capacity as an integer percentage."""
         return int(Batmon._get_power_supply_parameter('capacity'))
     @staticmethod
     def read_status() -> str:
+        """
+        Retrieves the battery state (e.g., 'Charging', 'Discharging', 'Full').
+        Strips the trailing newline inherent to sysfs file reads.
+        """
         return Batmon._get_power_supply_parameter('status')[:-1] # Remove the newline in the end of the file
     @staticmethod
     def read_time() -> int:
+        """Returns the current Unix timestamp to correlate with state changes."""
         return int(time())
 
 if __name__=="__main__":
