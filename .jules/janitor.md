@@ -1,0 +1,1 @@
+- 2025-03-09: Enforce consistent docstrings and resource management (e.g. `with open`) to improve maintainability and avoid lint regressions.
