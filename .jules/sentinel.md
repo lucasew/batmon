@@ -1,0 +1,1 @@
+- 2026-03-14: [Path traversal vulnerabilities can occur when user-controlled or parameter input is interpolated directly into file paths; always enforce a strict allowlist of known valid parameters before file access]

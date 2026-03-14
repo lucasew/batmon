@@ -37,6 +37,8 @@ class Batmon():
         return None
     @staticmethod
     def _get_power_supply_parameter(what: str):
+        if what not in ('capacity', 'status'):
+            raise ValueError("Invalid power supply parameter: %s" % what)
         #print("READ: %s" %what)
         with open('/sys/class/power_supply/BAT1/%s' %what) as f:
             return f.read()
