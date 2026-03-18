@@ -1,0 +1,1 @@
+- 2026-03-18: Always specify encoding='utf-8' when opening files to prevent cross-platform reading and writing errors.
