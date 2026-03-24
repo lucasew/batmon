@@ -1,0 +1,1 @@
+- 2024-03-24: Swallowed errors and lack of centralized reporting mask downstream vulnerabilities.
