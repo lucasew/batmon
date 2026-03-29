@@ -1,11 +1,33 @@
 #! /usr/bin/env python
+"""
+batmond - Battery Monitor Daemon
+
+Polls the battery status from the Linux sysfs interface and writes
+the readings to a specified log file or standard error. It acts as
+the root executable script shim to monitor power levels.
+"""
 
 from time import time, sleep
 from argparse import ArgumentParser
 from sys import argv, stderr
 
 class Batmon():
+    """
+    Core monitoring class that tracks battery states.
+
+    Responsibilities include pulling capacity and charging status
+    from `/sys/class/power_supply/BAT1/` and formatting those into
+    comma-separated values for logs. State transitions trigger logging.
+    """
+
     def __init__(self, destinationfd, is_print):
+        """
+        Initializes initial battery states and writes the first log entry.
+
+        Args:
+            destinationfd: Writable file descriptor for the log file.
+            is_print: Boolean flag to enable echoing readings to stderr.
+        """
         self.args = args
         self.destination = destinationfd
         self.is_print = is_print
@@ -13,41 +35,105 @@ class Batmon():
         self.status = Batmon.read_status()
         self.time = Batmon.read_time()
         self._handle_line()
+
     def _read_all(self):
+        """
+        Aggregates current battery metrics into a single tuple.
+
+        Returns:
+            Tuple containing (percentage, status string, timestamp).
+        """
         return Batmon.read_percentage(), Batmon.read_status(), Batmon.read_time()
+
     def _update_states(self) -> bool:
+        """
+        Polls current hardware states and compares against cached values.
+
+        Returns:
+            True if either percentage or status changed, False otherwise.
+        """
         v = self._read_all()
         if v[:-1] != (self.percentage, self.status):
             self.percentage, self.status, self.time = v
             return True
         return False
+
     def _make_line(self) -> str:
+        """
+        Serializes current cached battery states for logging.
+
+        Returns:
+            A CSV formatted string with a trailing newline.
+        """
         return ",".join(map(str, [self.percentage, self.status, self.time])) + "\n"
+
     def _handle_line(self):
+        """
+        Dispatches the serialized state string to configured outputs.
+        Ensures both destination file and stderr (if enabled) are flushed.
+        """
         line = self._make_line()
         if self.is_print:
             stderr.write(line)
             stderr.flush()
         self.destination.write(line)
         self.destination.flush()
+
     def next(self) -> bool:
+        """
+        Triggers a state check and flushes logs if a change is detected.
+
+        Returns:
+            The tuple of states if an update occurred, otherwise None.
+        """
         if self._update_states():
             self._handle_line()
             return self.percentage, self.status, self.time
         return None
+
     @staticmethod
     def _get_power_supply_parameter(what: str):
+        """
+        Low-level read from the Linux sysfs interface for battery 1.
+
+        Args:
+            what: The specific file node to read (e.g., 'capacity', 'status').
+
+        Returns:
+            Raw string contents of the sysfs node.
+        """
         #print("READ: %s" %what)
         with open('/sys/class/power_supply/BAT1/%s' %what) as f:
             return f.read()
+
     @staticmethod
     def read_percentage() -> int:
+        """
+        Retrieves the current remaining battery capacity.
+
+        Returns:
+            Integer representing battery percentage (0-100).
+        """
         return int(Batmon._get_power_supply_parameter('capacity'))
+
     @staticmethod
     def read_status() -> str:
+        """
+        Retrieves the battery charging state (e.g., 'Charging', 'Discharging').
+
+        Returns:
+            String representing the current power status without the trailing newline.
+        """
         return Batmon._get_power_supply_parameter('status')[:-1] # Remove the newline in the end of the file
+
     @staticmethod
     def read_time() -> int:
+        """
+        Retrieves the system UNIX timestamp.
+
+        Returns:
+            Integer representing seconds since the Epoch.
+        """
         return int(time())
 
 if __name__=="__main__":
